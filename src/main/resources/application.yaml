@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: reservas
+  datasource:
+    url: jdbc:postgresql://localhost:5432/hotel_reservas
+    username: ${DB_USER:hotel_user}
+    password: ${DB_PASSWORD:hotel_password}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
