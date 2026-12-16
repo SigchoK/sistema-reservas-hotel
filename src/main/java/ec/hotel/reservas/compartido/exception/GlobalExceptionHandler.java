@@ -2,12 +2,16 @@ package ec.hotel.reservas.compartido.exception;
 
 import ec.hotel.reservas.compartido.response.ErrorRest;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -38,6 +42,35 @@ public class GlobalExceptionHandler {
             details.put(fieldError.getField(), fieldError.getDefaultMessage());
         }
         return buildError(HttpStatus.BAD_REQUEST, "Error de validación en los datos enviados", request.getRequestURI(), details);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorRest> handleNotReadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST,
+                "El cuerpo de la solicitud tiene un formato inválido o contiene valores no permitidos",
+                request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorRest> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST,
+                "El parámetro '" + ex.getName() + "' tiene un valor inválido: " + ex.getValue(),
+                request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorRest> handleMissingParameter(MissingServletRequestParameterException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST,
+                "El parámetro '" + ex.getParameterName() + "' es obligatorio",
+                request.getRequestURI(), null);
+    }
+
+    /** Respaldo ante carreras concurrentes que superan la validación previa de unicidad. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorRest> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT,
+                "La operación viola una restricción de integridad de datos (registro duplicado o relación inválida)",
+                request.getRequestURI(), null);
     }
 
     @ExceptionHandler(Exception.class)
