@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -70,6 +71,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorRest> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT,
                 "La operación viola una restricción de integridad de datos (registro duplicado o relación inválida)",
+                request.getRequestURI(), null);
+    }
+
+    /** Control de concurrencia optimista (@Version): otra operación modificó el registro antes. */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorRest> handleOptimisticLock(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT,
+                "El registro fue modificado por otra operación; consulte la información actualizada e intente nuevamente",
                 request.getRequestURI(), null);
     }
 
