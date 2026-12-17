@@ -48,7 +48,8 @@ public class HabitacionController {
 
     @GetMapping("/disponibilidad")
     @Operation(summary = "Consultar disponibilidad",
-            description = "Versión base: devuelve las habitaciones OPERATIVAS validando que la fecha de salida sea posterior a la de entrada.")
+            description = "Devuelve las habitaciones OPERATIVAS sin reservas CONFIRMADA o EN_CURSO que se crucen con el período. "
+                    + "La fecha de salida debe ser posterior a la de entrada.")
     public ResponseEntity<ResponseRest<Page<HabitacionResponse>>> consultarDisponibilidad(
             @Parameter(description = "Fecha de entrada (YYYY-MM-DD)", example = "2026-12-20")
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate entrada,
