@@ -6,6 +6,7 @@ import ec.hotel.reservas.compartido.exception.ResourceNotFoundException;
 import ec.hotel.reservas.habitaciones.dto.HabitacionRequest;
 import ec.hotel.reservas.habitaciones.dto.HabitacionResponse;
 import ec.hotel.reservas.habitaciones.model.EstadoHabitacion;
+import ec.hotel.reservas.habitaciones.model.EstadoReserva;
 import ec.hotel.reservas.habitaciones.model.Habitacion;
 import ec.hotel.reservas.habitaciones.repository.HabitacionRepository;
 import ec.hotel.reservas.habitaciones.repository.HabitacionSpecifications;
@@ -88,14 +89,16 @@ public class HabitacionServiceImpl implements HabitacionService {
     }
 
     /**
-     * Versión base: valida el rango y devuelve las habitaciones OPERATIVAS.
-     * El Issue #6 agregará la exclusión de habitaciones con reservas que se crucen con el rango.
+     * Devuelve las habitaciones OPERATIVAS sin reservas CONFIRMADA o EN_CURSO que se crucen con el rango.
+     * La disponibilidad se calcula al consultar; no se guarda en la habitación.
      */
     @Override
     @Transactional(readOnly = true)
     public Page<HabitacionResponse> consultarDisponibilidad(LocalDate entrada, LocalDate salida, Pageable pageable) {
         validarRangoFechas(entrada, salida);
-        return habitacionRepository.findByEstado(EstadoHabitacion.OPERATIVA, pageable).map(this::toResponse);
+        return habitacionRepository.findDisponibles(EstadoHabitacion.OPERATIVA, EstadoReserva.OCUPAN_HABITACION,
+                        entrada, salida, pageable)
+                .map(this::toResponse);
     }
 
     private Habitacion buscarEntidadPorId(Long id) {

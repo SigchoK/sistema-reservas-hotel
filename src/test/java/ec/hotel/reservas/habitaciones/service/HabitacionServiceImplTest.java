@@ -6,6 +6,7 @@ import ec.hotel.reservas.compartido.exception.ResourceNotFoundException;
 import ec.hotel.reservas.habitaciones.dto.HabitacionRequest;
 import ec.hotel.reservas.habitaciones.dto.HabitacionResponse;
 import ec.hotel.reservas.habitaciones.model.EstadoHabitacion;
+import ec.hotel.reservas.habitaciones.model.EstadoReserva;
 import ec.hotel.reservas.habitaciones.model.Habitacion;
 import ec.hotel.reservas.habitaciones.repository.HabitacionRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -207,10 +208,11 @@ class HabitacionServiceImplTest {
     class Disponibilidad {
 
         @Test
-        @DisplayName("devuelve solo habitaciones OPERATIVAS cuando el rango es válido")
+        @DisplayName("consulta las habitaciones OPERATIVAS sin reservas CONFIRMADA o EN_CURSO en el rango")
         void devuelveOperativas() {
             LocalDate entrada = LocalDate.of(2026, 12, 20);
-            when(habitacionRepository.findByEstado(EstadoHabitacion.OPERATIVA, PAGINA))
+            when(habitacionRepository.findDisponibles(EstadoHabitacion.OPERATIVA, EstadoReserva.OCUPAN_HABITACION,
+                    entrada, entrada.plusDays(3), PAGINA))
                     .thenReturn(new PageImpl<>(List.of(habitacion(1L, "H-101", EstadoHabitacion.OPERATIVA))));
 
             Page<HabitacionResponse> resultado =
