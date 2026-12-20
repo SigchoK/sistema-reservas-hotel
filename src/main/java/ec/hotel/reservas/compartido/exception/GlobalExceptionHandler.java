@@ -35,7 +35,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorRest> handleBusiness(BusinessException ex, HttpServletRequest request) {
-        return buildError(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI(), null);
+        return buildError(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request.getRequestURI(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -84,7 +84,6 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(), null);
     }
 
-    // --- AGREGA ESTOS DOS MÉTODOS AQUÍ ---
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorRest> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
         return buildError(HttpStatus.UNAUTHORIZED, ex.getMessage(), request.getRequestURI(), null);
