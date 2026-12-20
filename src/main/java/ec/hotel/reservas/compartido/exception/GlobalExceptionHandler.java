@@ -1,5 +1,7 @@
 package ec.hotel.reservas.compartido.exception;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import ec.hotel.reservas.compartido.response.ErrorRest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -79,6 +81,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorRest> handleOptimisticLock(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
         return buildError(HttpStatus.CONFLICT,
                 "El registro fue modificado por otra operación; consulte la información actualizada e intente nuevamente",
+                request.getRequestURI(), null);
+    }
+
+    // --- AGREGA ESTOS DOS MÉTODOS AQUÍ ---
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorRest> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.UNAUTHORIZED, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorRest> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.FORBIDDEN,
+                "Acceso denegado: no cuenta con los permisos necesarios para esta operación",
                 request.getRequestURI(), null);
     }
 
