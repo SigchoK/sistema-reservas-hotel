@@ -78,4 +78,15 @@ class JwtServiceTest {
         assertThatThrownBy(() -> otroValidador.extraerNombreUsuario(token))
                 .isInstanceOf(SignatureException.class);
     }
+
+    @Test
+    @DisplayName("rechaza una clave secreta menor a 32 bytes y expone la expiración configurada")
+    void validaClaveSecretaYExpiracion() {
+        assertThatThrownBy(() -> new JwtService("clave-corta", 3600, Clock.fixed(INSTANTE_BASE, ZoneOffset.UTC)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("32 caracteres");
+
+        JwtService jwtService = new JwtService(SECRET, 7200, Clock.fixed(INSTANTE_BASE, ZoneOffset.UTC));
+        assertThat(jwtService.getExpiracionSegundos()).isEqualTo(7200L);
+    }
 }
