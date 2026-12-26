@@ -194,6 +194,47 @@ class FinanzasServiceImplTest {
                     .hasMessageContaining("monto");
             verifyNoInteractions(cuentaContableRepository, asientoContableRepository, egresoRepository);
         }
+
+        @Test
+        @DisplayName("lanza BusinessException (422) si la fecha es nula")
+        void rechazaFechaNula() {
+            EgresoRequest sinFecha = new EgresoRequest("Limpieza", new BigDecimal("40.00"), null, 8L);
+
+            assertThatThrownBy(() -> finanzasService.registrarEgreso(sinFecha))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("fecha");
+            verifyNoInteractions(cuentaContableRepository, asientoContableRepository, egresoRepository);
+        }
+
+        @Test
+        @DisplayName("lanza ResourceNotFoundException (404) si no existe la cuenta de Caja de contrapartida")
+        void rechazaCajaInexistente() {
+            when(cuentaContableRepository.findById(8L)).thenReturn(Optional.of(gasto()));
+            when(cuentaContableRepository.findByCodigo(FinanzasServiceImpl.CODIGO_CUENTA_CAJA))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> finanzasService.registrarEgreso(egresoRequest("150.00", 8L)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessageContaining(FinanzasServiceImpl.CODIGO_CUENTA_CAJA);
+            verifyNoInteractions(asientoContableRepository, egresoRepository);
+        }
+
+        @Test
+        @DisplayName("conserva los decimales del monto en ambas líneas del asiento")
+        void registraMontoConDecimales() {
+            when(cuentaContableRepository.findById(8L)).thenReturn(Optional.of(gasto()));
+            when(cuentaContableRepository.findByCodigo(FinanzasServiceImpl.CODIGO_CUENTA_CAJA))
+                    .thenReturn(Optional.of(caja()));
+            simularGuardadoAsiento();
+            when(egresoRepository.save(any(Egreso.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            finanzasService.registrarEgreso(egresoRequest("1234.56", 8L));
+
+            ArgumentCaptor<AsientoContable> captor = ArgumentCaptor.forClass(AsientoContable.class);
+            verify(asientoContableRepository).save(captor.capture());
+            assertThat(captor.getValue().totalDebe()).isEqualByComparingTo("1234.56");
+            assertThat(captor.getValue().totalHaber()).isEqualByComparingTo("1234.56");
+        }
     }
 
     @Nested
@@ -314,6 +355,70 @@ class FinanzasServiceImplTest {
                     .isInstanceOf(BusinessException.class);
             verifyNoInteractions(cuentaContableRepository, asientoContableRepository, ingresoRepository);
         }
+
+        @Test
+        @DisplayName("lanza ResourceNotFoundException (404) si no existe la cuenta de Ingresos por Hospedaje")
+        void rechazaCuentaIngresoInexistente() {
+            when(ingresoRepository.existsByPagoId(20L)).thenReturn(false);
+            when(cuentaContableRepository.findById(3L)).thenReturn(Optional.of(caja()));
+            when(cuentaContableRepository.findByCodigo(FinanzasServiceImpl.CODIGO_CUENTA_INGRESO_HOSPEDAJE))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> finanzasService.registrarIngresoPorPago(
+                    20L, new BigDecimal("100.00"), 3L, FECHA, null))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessageContaining(FinanzasServiceImpl.CODIGO_CUENTA_INGRESO_HOSPEDAJE);
+            verifyNoInteractions(asientoContableRepository);
+            verify(ingresoRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("lanza BusinessException (422) si la cuenta de destino está inactiva")
+        void rechazaCuentaDestinoInactiva() {
+            when(ingresoRepository.existsByPagoId(20L)).thenReturn(false);
+            when(cuentaContableRepository.findById(3L))
+                    .thenReturn(Optional.of(cuenta(3L, FinanzasServiceImpl.CODIGO_CUENTA_CAJA, TipoCuenta.ACTIVO, false)));
+
+            assertThatThrownBy(() -> finanzasService.registrarIngresoPorPago(
+                    20L, new BigDecimal("100.00"), 3L, FECHA, null))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("inactiva");
+            verifyNoInteractions(asientoContableRepository);
+        }
+
+        @Test
+        @DisplayName("lanza BusinessException (422) si la glosa supera los 250 caracteres")
+        void rechazaGlosaDemasiadoLarga() {
+            when(ingresoRepository.existsByPagoId(20L)).thenReturn(false);
+            when(cuentaContableRepository.findById(3L)).thenReturn(Optional.of(caja()));
+            when(cuentaContableRepository.findByCodigo(FinanzasServiceImpl.CODIGO_CUENTA_INGRESO_HOSPEDAJE))
+                    .thenReturn(Optional.of(ingresoHospedaje()));
+
+            assertThatThrownBy(() -> finanzasService.registrarIngresoPorPago(
+                    20L, new BigDecimal("100.00"), 3L, FECHA, "x".repeat(251)))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("250");
+            verifyNoInteractions(asientoContableRepository);
+            verify(ingresoRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("acepta una glosa de exactamente 250 caracteres")
+        void aceptaGlosaEnElLimite() {
+            String glosa = "g".repeat(250);
+            when(ingresoRepository.existsByPagoId(20L)).thenReturn(false);
+            when(cuentaContableRepository.findById(3L)).thenReturn(Optional.of(caja()));
+            when(cuentaContableRepository.findByCodigo(FinanzasServiceImpl.CODIGO_CUENTA_INGRESO_HOSPEDAJE))
+                    .thenReturn(Optional.of(ingresoHospedaje()));
+            simularGuardadoAsiento();
+            when(ingresoRepository.save(any(Ingreso.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            finanzasService.registrarIngresoPorPago(20L, new BigDecimal("100.00"), 3L, FECHA, glosa);
+
+            ArgumentCaptor<AsientoContable> captor = ArgumentCaptor.forClass(AsientoContable.class);
+            verify(asientoContableRepository).save(captor.capture());
+            assertThat(captor.getValue().getGlosa()).hasSize(250);
+        }
     }
 
     @Nested
@@ -359,6 +464,30 @@ class FinanzasServiceImplTest {
             Page<IngresoResponse> resultado = finanzasService.listarIngresos(null, null, PAGINA);
 
             assertThat(resultado.getContent()).extracting(IngresoResponse::pagoId).containsExactly(20L);
+        }
+
+        @Test
+        @DisplayName("listarIngresos aplica solo 'desde' y listarEgresos solo 'hasta' cuando el otro extremo es nulo")
+        void listarConFiltrosParciales() {
+            when(ingresoRepository.findAll(ArgumentMatchers.<Specification<Ingreso>>any(), eq(PAGINA)))
+                    .thenReturn(Page.empty());
+            when(egresoRepository.findAll(ArgumentMatchers.<Specification<Egreso>>any(), eq(PAGINA)))
+                    .thenReturn(Page.empty());
+
+            assertThat(finanzasService.listarIngresos(FECHA, null, PAGINA)).isEmpty();
+            assertThat(finanzasService.listarEgresos(null, FECHA, PAGINA)).isEmpty();
+
+            verify(ingresoRepository).findAll(ArgumentMatchers.<Specification<Ingreso>>any(), eq(PAGINA));
+            verify(egresoRepository).findAll(ArgumentMatchers.<Specification<Egreso>>any(), eq(PAGINA));
+        }
+
+        @Test
+        @DisplayName("acepta un rango de un solo día ('desde' igual a 'hasta')")
+        void aceptaRangoDeUnDia() {
+            when(egresoRepository.findAll(ArgumentMatchers.<Specification<Egreso>>any(), eq(PAGINA)))
+                    .thenReturn(Page.empty());
+
+            assertThat(finanzasService.listarEgresos(FECHA, FECHA, PAGINA)).isEmpty();
         }
 
         @Test
