@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -194,6 +195,20 @@ class FacturaServiceImplTest {
                     LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), PAGINA);
 
             assertThat(resultado.getContent()).extracting(FacturaResponse::reservaId).containsExactly(25L);
+        }
+
+        @Test
+        @DisplayName("listar sin filtros o con un solo extremo del rango consulta el repositorio")
+        void listarConFiltrosParciales() {
+            when(facturaRepository.findAll(ArgumentMatchers.<Specification<Factura>>any(), eq(PAGINA)))
+                    .thenReturn(Page.empty());
+
+            assertThat(servicio().listar(null, null, null, PAGINA)).isEmpty();
+            assertThat(servicio().listar(null, LocalDate.of(2026, 12, 1), null, PAGINA)).isEmpty();
+            assertThat(servicio().listar(EstadoFactura.PAGADA, null, LocalDate.of(2026, 12, 31), PAGINA)).isEmpty();
+
+            verify(facturaRepository, times(3))
+                    .findAll(ArgumentMatchers.<Specification<Factura>>any(), eq(PAGINA));
         }
 
         @Test
